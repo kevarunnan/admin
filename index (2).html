@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VendorHub — Master Administration Console</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans antialiased">
+
+    <nav class="bg-slate-950 border-b border-slate-800 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <h1 class="text-xl font-black text-white"><i class="fa-solid fa-shield-halved text-amber-400"></i> Root Admin Panel</h1>
+            <span class="text-xs font-bold text-slate-400 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-800">Master Stream Relay Active</span>
+        </div>
+    </nav>
+
+    <main class="max-w-3xl mx-auto px-4 py-10 space-y-6">
+        
+        <div class="border-b border-slate-800 pb-3">
+            <h2 class="text-xl font-black text-white flex items-center gap-2"><i class="fa-solid fa-users-gear text-indigo-400"></i> Merchant Gatekeeping Approval Queue</h2>
+            <p class="text-xs text-slate-400">Approve new sellers to clear their "Waiting for Approval" blocks instantly.</p>
+        </div>
+
+        <div id="adminVendorQueueContainer" class="space-y-4">
+            </div>
+
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
+        import { getFirestore, collection, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDdhswGaLMzR40lMV0_ftSukXpn3ECoeZQ",
+            authDomain: "vendor-hub-5e9c1.firebaseapp.com",
+            projectId: "vendor-hub-5e9c1",
+            storageBucket: "vendor-hub-5e9c1.firebasestorage.app",
+            messagingSenderId: "889165250076",
+            appId: "1:889165250076:web:e5d2ddee3132ba2bb269d9"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            // Realtime tracking of all onboarded store logs
+            onSnapshot(collection(db, "vendors"), (snapshot) => {
+                const container = document.getElementById('adminVendorQueueContainer');
+                let html = '';
+
+                snapshot.forEach(snap => {
+                    const vendor = snap.data();
+                    const tokenKeyId = snap.id;
+                    const isPending = vendor.status === "Pending";
+
+                    html += `
+                        <div class="bg-slate-950 border ${isPending ? 'border-amber-500/60 shadow-lg shadow-amber-950/20' : 'border-slate-800'} rounded-2xl p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 transition">
+                            <div class="space-y-1">
+                                <div class="flex items-center gap-2">
+                                    <h4 class="font-black text-white text-base">${vendor.storeName}</h4>
+                                    <span class="text-[9px] font-bold px-2 py-0.5 rounded ${isPending ? 'bg-amber-950 text-amber-400 border border-amber-800' : 'bg-emerald-950 text-emerald-400 border border-emerald-800'} uppercase">${vendor.status}</span>
+                                </div>
+                                <p class="text-xs text-slate-400 font-medium"><i class="fa-solid fa-envelope text-slate-500"></i> Email: ${vendor.email} • <span class="text-slate-500">Token:</span> ${tokenKeyId}</p>
+                            </div>
+
+                            <div class="flex-shrink-0 w-full sm:w-auto">
+                                ${isPending ? `
+                                    <button onclick="grantApprovalAccessCode('${tokenKeyId}')" 
+                                            class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs px-4 py-2 rounded-xl flex items-center justify-center gap-1.5 transition shadow-md">
+                                        <i class="fa-solid fa-user-check"></i> Approve & Say OK
+                                    </button>
+                                ` : `
+                                    <button onclick="revokeApprovalAccessCode('${tokenKeyId}')" 
+                                            class="w-full sm:w-auto bg-slate-900 hover:bg-rose-950 text-slate-400 hover:text-rose-400 border border-slate-800 font-bold text-xs px-4 py-2 rounded-xl transition">
+                                        Revoke Access
+                                    </button>
+                                `}
+                            </div>
+                        </div>
+                    `;
+                });
+
+                container.innerHTML = html || `<div class="text-center py-12 text-xs text-slate-500 font-bold border border-dashed border-slate-800 rounded-2xl bg-slate-950/20">No vendors registered in database records channel.</div>`;
+            });
+        });
+
+        // EXECUTE APPROVAL ACTION MATRIX
+        window.grantApprovalAccessCode = async function(tokenKeyId) {
+            try {
+                await updateDoc(doc(db, "vendors", tokenKeyId), { status: "Approved" });
+                alert("Vendor verification checked. Status shifted to Approved successfully!");
+            } catch(e) { alert(e.message); }
+        }
+
+        window.revokeApprovalAccessCode = async function(tokenKeyId) {
+            try {
+                await updateDoc(doc(db, "vendors", tokenKeyId), { status: "Pending" });
+                alert("Access status revoked back to review phase.");
+            } catch(e) { alert(e.message); }
+        }
+    </script>
+</body>
+</html>
